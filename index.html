@@ -102,9 +102,35 @@ input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);b
  .ov{align-items:flex-end}.modal{border-radius:18px 18px 0 0;width:100vw;max-height:94vh}
  .mbars .mb{grid-template-columns:34px 1fr 80px;font-size:12px}
 }
+/* lock */
+#lock{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+#lock.hide{display:none}
+#lock .box{background:var(--card);border-radius:18px;padding:24px;width:min(340px,92vw);text-align:center;box-shadow:0 6px 24px #0002}
+#lock .err{color:#dc2626;font-size:13px;min-height:18px;margin-top:6px}
 </style>
 </head>
 <body>
+<div id="lock"><div class="box">
+  <div style="font-size:40px">🔒</div>
+  <h3 style="margin:6px 0 14px">合言葉を入力してください</h3>
+  <input type="password" id="lockIn" autocomplete="current-password" placeholder="合言葉">
+  <div class="err" id="lockErr"></div>
+  <button class="btn p" id="lockBtn" style="width:100%;margin-top:6px">開く</button>
+</div></div>
+<script>
+/* 合言葉ロック：合言葉を変えると、全員にもう一度入力を求めます */
+const PASS_HASH='5308606364770488';
+function cyrb53(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return String(4294967296*(2097151&h2)+(h1>>>0))}
+(function(){const L=document.getElementById('lock');
+  if(localStorage.getItem('passOK')===PASS_HASH){L.classList.add('hide');return}
+  const go=()=>{const v=document.getElementById('lockIn').value.trim().toUpperCase();
+    if(cyrb53(v)===PASS_HASH){localStorage.setItem('passOK',PASS_HASH);L.classList.add('hide')}
+    else{document.getElementById('lockErr').textContent='合言葉が違います'}};
+  document.getElementById('lockBtn').onclick=go;
+  document.getElementById('lockIn').onkeydown=e=>{if(e.key==='Enter')go()};})();
+</script>
 <header>
   <h1>📈 デイトレ損益カレンダー</h1>
   <nav class="tabs">
