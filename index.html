@@ -215,7 +215,7 @@ input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);b
 
 <!-- 入力モーダル -->
 <div class="ov" id="formOv"><div class="modal">
-  <div class="row" style="justify-content:space-between"><h3 id="formTitle">取引を追加</h3><button class="btn" data-close>✕</button></div>
+  <div class="row" style="justify-content:space-between"><h3 id="formTitle">取引を追加</h3></div>
   <div class="fg">
     <div><label>日付</label><input type="date" id="fDate"></div>
     <div><label>銘柄（コード/名称）</label><input id="fSym" placeholder="7203 トヨタ" list="symList"><datalist id="symList"></datalist></div>
@@ -229,7 +229,7 @@ input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);b
   </div>
   <div id="fPrev"></div>
   <div id="fWarn"></div>
-  <div class="row" style="margin-top:12px"><button class="btn p" id="fSave" style="flex:1">保存</button><button class="btn" id="fSaveNext">保存して続けて入力</button></div>
+  <div class="row" style="margin-top:12px"><button class="btn" data-close id="fCancel">キャンセル</button><button class="btn p" id="fSave" style="flex:1">保存</button><button class="btn" id="fSaveNext">保存して続けて入力</button></div>
 </div></div>
 
 <script>
