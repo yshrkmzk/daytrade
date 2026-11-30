@@ -102,6 +102,18 @@ input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);b
  .ov{align-items:flex-end}.modal{border-radius:18px 18px 0 0;width:100vw;max-height:94vh}
  .mbars .mb{grid-template-columns:34px 1fr 80px;font-size:12px}
 }
+.tag.us{background:#0ea5e933;color:#0284c7}
+.usOnly.hide{display:none}
+.trade .act .btn{padding:8px 14px;font-size:13px}
+.usd{font-size:12px;font-weight:600}
+.sum .gh{grid-column:1/-1;font-weight:700;font-size:14px;margin:4px 0 -4px}
+.sum .val small{display:block;font-size:12px;font-weight:600;margin-top:2px}
+.day .pl.sub{font-size:10px;font-weight:600;margin-top:0;opacity:.85}
+.day .pl.us+.pl.sub{margin-top:0}
+.dsec{font-weight:700;margin:14px 0 6px;font-size:14px}
+.preview .yen{display:block;font-size:12px;font-weight:600}
+#cfOv{z-index:200}#cfOv .modal{max-width:340px;border-radius:18px;text-align:center}
+@media(max-width:600px){#cfOv{align-items:center}#cfOv .modal{width:88vw;border-radius:18px}}
 /* lock */
 #lock{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
 #lock.hide{display:none}
@@ -156,6 +168,9 @@ function cyrb53(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i+
         <div class="seg sm" id="calFilter" style="width:auto">
           <button data-f="all" class="on side">すべて</button><button data-f="nisa">NISA</button><button data-f="tokutei">特定</button>
         </div>
+        <div class="seg sm" id="calMkt" style="width:auto">
+          <button data-m="all" class="on side">すべて</button><button data-m="jp">日本株</button><button data-m="us">米国株</button>
+        </div>
       </div>
       <div class="cal" id="cal"></div>
     </div>
@@ -201,6 +216,8 @@ function cyrb53(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i+
       <div><label>NISA成長投資枠 年間上限（円）</label><input type="number" id="sNisa"></div>
       <div><label>デフォルト手数料（円/取引）</label><input type="number" id="sFee"></div>
       <div><label>1日の目標利益（円）</label><input type="number" id="sGoal"></div>
+      <div><label>米国株 手数料率（%・片道）</label><input type="number" step="0.001" id="sUsRate"></div>
+      <div><label>米国株 手数料上限（USD・片道）</label><input type="number" step="0.01" id="sUsCap"></div>
       <div class="full"><label>損益の色</label>
         <div class="seg" id="sColor"><button data-c="jp" class="side">日本式（利益=赤 / 損失=青）</button><button data-c="west" class="side">欧米式（利益=緑 / 損失=赤）</button></div></div>
     </div>
@@ -220,6 +237,7 @@ function cyrb53(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i+
   <div class="card note">
     <b>計算仕様</b><br>
     ・損益 = (売値 − 買値) × 株数 − 手数料（空売りも「新規売値・返済買値」を入力すれば同式）<br>
+    ・米国株の円換算損益 = 売値×株数×売却時の為替 − 買値×株数×購入時の為替 − 手数料(USD)×為替（購入時と売却時の平均）。株価の値動きによる損益と為替による損益に分けて表示します<br>
     ・特定口座の税額 = 年初からの累計損益に対し所得税15.315%・住民税5%（各1円未満切捨て）を計算し、その増減を各取引に配分<br>
     ・利益が出た取引は課税、損失が出た取引は既払い税の還付として税引後損益に反映（源泉徴収ありの特定口座と同じ考え方）。日・月・年の合計は年間税額と一致<br>
     ・カレンダー・月間集計の金額はすべて税引後（手数料・税金控除後）<br>
@@ -241,16 +259,20 @@ function cyrb53(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i+
 
 <!-- 入力モーダル -->
 <div class="ov" id="formOv"><div class="modal">
-  <div class="row" style="justify-content:space-between"><h3 id="formTitle">取引を追加</h3></div>
+  <div class="row" style="justify-content:space-between"><h3 id="formTitle">取引を追加</h3><button class="btn d hide" id="fDel">この取引を削除</button></div>
   <div class="fg">
-    <div><label>日付</label><input type="date" id="fDate"></div>
+    <div class="full"><label>市場</label><div class="seg" id="fMkt"><button data-v="jp" class="side">🇯🇵 日本株</button><button data-v="us" class="side">🇺🇸 米国株</button></div></div>
+    <div><label id="lDate">日付</label><input type="date" id="fDate"></div>
     <div><label>銘柄（コード/名称）</label><input id="fSym" placeholder="7203 トヨタ" list="symList"><datalist id="symList"></datalist></div>
     <div class="full"><label>口座区分</label><div class="seg" id="fAcc"><button data-v="tokutei" class="tokutei">特定口座</button><button data-v="nisa" class="nisa">NISA</button></div></div>
     <div class="full"><label>売買</label><div class="seg" id="fSide"><button data-v="long" class="side">買い → 売り</button><button data-v="short" class="side">空売り → 買戻し</button></div></div>
     <div><label>株数</label><input type="number" id="fQty" inputmode="numeric" step="1" min="1"></div>
-    <div><label>手数料（円）</label><input type="number" id="fFee" inputmode="numeric" min="0"></div>
-    <div><label>買値（円）</label><input type="number" id="fBuy" inputmode="decimal" step="0.1"></div>
-    <div><label>売値（円）</label><input type="number" id="fSell" inputmode="decimal" step="0.1"></div>
+    <div><label id="lFee">手数料（円）</label><input type="number" id="fFee" inputmode="decimal" min="0"><button type="button" class="btn usOnly hide" id="fFeeAuto" style="margin-top:4px;font-size:12px;padding:4px 8px">手数料を自動計算</button></div>
+    <div><label id="lBuy">買値（円）</label><input type="number" id="fBuy" inputmode="decimal" step="0.1"></div>
+    <div><label id="lSell">売値（円）</label><input type="number" id="fSell" inputmode="decimal" step="0.1"></div>
+    <div class="usOnly hide"><label>購入時の為替（円/ドル）</label><input type="number" id="fFxBuy" inputmode="decimal" step="0.01" placeholder="例 150.25"></div>
+    <div class="usOnly hide"><label>売却時の為替（円/ドル）</label><input type="number" id="fFxSell" inputmode="decimal" step="0.01" placeholder="空欄なら購入時と同じ"></div>
+    <p class="note full usOnly hide" style="margin:0">※日付は米国の約定日（現地日付）です。為替は取引報告書に書かれている適用レートを入力してください。円貨決済の場合も同じです。</p>
     <div class="full"><label>メモ・手法タグ（例: #ブレイク #寄り天）</label><input id="fMemo" placeholder="エントリー根拠・反省点"></div>
   </div>
   <div id="fPrev"></div>
@@ -258,11 +280,22 @@ function cyrb53(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i+
   <div class="row" style="margin-top:12px"><button class="btn" data-close id="fCancel">キャンセル</button><button class="btn p" id="fSave" style="flex:1">保存</button><button class="btn" id="fSaveNext">保存して続けて入力</button></div>
 </div></div>
 
+<div class="ov" id="cfOv"><div class="modal">
+  <p id="cfMsg" style="font-weight:700;margin:6px 0 16px"></p>
+  <div class="row"><button class="btn" id="cfNo" style="flex:1">キャンセル</button><button class="btn d" id="cfYes" style="flex:1">削除する</button></div>
+</div></div>
 <script>
 const KEY='daytrade-cal-v1';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const S=JSON.parse(localStorage.getItem(KEY)||'null')||{trades:[],settings:{tax:20.315,nisaLimit:2400000,fee:0,goal:0,color:'jp'}};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+/* IDが無い・重複している取引にIDを振り直す（削除できない原因になるため） */
+function fixIds(){const seen=new Set();let ch=false;S.trades.forEach(t=>{if(!t.id||seen.has(String(t.id))){t.id=newId();ch=true}t.id=String(t.id);seen.add(t.id)});if(ch)save()}
+fixIds();
+/* 端末の確認ダイアログを使わない確認画面（ホーム画面アプリでも確実に表示） */
+function ask(msg,yes='削除する'){return new Promise(r=>{$('#cfMsg').textContent=msg;$('#cfYes').textContent=yes;$('#cfOv').classList.add('on');
+  $('#cfYes').onclick=()=>{$('#cfOv').classList.remove('on');r(true)};$('#cfNo').onclick=()=>{$('#cfOv').classList.remove('on');r(false)}})}
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const yen=(n,sign=true)=>(sign&&n>0?'+':'')+(Math.round(n)||0).toLocaleString('ja-JP')+'円';
@@ -272,44 +305,65 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 
 function taxOf(x){if(x<=0)return 0;const r=+S.settings.tax;return r===20.315?Math.floor(x*0.15315)+Math.floor(x*0.05):Math.floor(x*r/100)}
 function taxParts(x){x=Math.max(0,x);const r=+S.settings.tax;return r===20.315?[Math.floor(x*0.15315),Math.floor(x*0.05)]:[Math.floor(x*r/100),0]}
-const netOf=t=>(t.sell-t.buy)*t.qty-(+t.fee||0);
+const isUS=t=>t.mkt==='us';
+const fxB=t=>isUS(t)?(+t.fxBuy||0):1,fxS=t=>isUS(t)?(+t.fxSell||+t.fxBuy||0):1;
+const buyAmt=t=>t.buy*t.qty*fxB(t),sellAmt=t=>t.sell*t.qty*fxS(t);
+const feeYen=t=>isUS(t)?(+t.fee||0)*(fxB(t)+fxS(t))/2:(+t.fee||0);
+const usd=(n,sign=true)=>(sign&&n>0?'+':'')+(n<0?'-':'')+'$'+Math.abs(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const netOf=t=>sellAmt(t)-buyAmt(t)-feeYen(t);
 /* 特定口座：年初からの累計損益で税額を算出し、その増減を各取引に配分（源泉徴収あり口座の通算・還付と同じ考え方） */
 function buildTax(list){const m={},cum={};
   list.map((t,i)=>[t,i]).filter(([t])=>t.acc==='tokutei').sort((a,b)=>a[0].date.localeCompare(b[0].date)||a[1]-b[1]).forEach(([t])=>{
     const y=t.date.slice(0,4),before=cum[y]||0,after=before+netOf(t),pb=taxParts(before),pa=taxParts(after);
     m[t.id]={before,after,inc:pa[0]-pb[0],res:pa[1]-pb[1],tax:pa[0]+pa[1]-pb[0]-pb[1]};cum[y]=after});return m}
 let TAX={};
-function calc(t,map=TAX){const gross=(t.sell-t.buy)*t.qty,net=gross-(+t.fee||0),tax=t.acc==='tokutei'?(map[t.id]?map[t.id].tax:taxOf(net)):0;
-  const cost=(t.side==='short'?t.sell:t.buy)*t.qty;return{gross,net,tax,after:net-tax,rate:cost?net/cost*100:0}}
-function agg(list){let o={net:0,tax:0,fee:0,nisa:0,tok:0,n:list.length,win:0,lose:0,gw:0,gl:0,maxW:0,maxL:0};
-  list.forEach(t=>{const c=calc(t);o.net+=c.net;o.tax+=c.tax;o.fee+=+t.fee||0;t.acc==='nisa'?o.nisa+=c.net:o.tok+=c.net;
+function calc(t,map=TAX){const gross=sellAmt(t)-buyAmt(t),fee=feeYen(t),net=gross-fee,tax=t.acc==='tokutei'?(map[t.id]?map[t.id].tax:taxOf(net)):0;
+  const cost=t.side==='short'?sellAmt(t):buyAmt(t);
+  const px=(t.sell-t.buy)*t.qty*fxS(t),fx=isUS(t)?t.buy*t.qty*(fxS(t)-fxB(t)):0;
+  return{gross,fee,net,tax,after:net-tax,rate:cost?net/cost*100:0,px,fx,usdGross:(t.sell-t.buy)*t.qty}}
+function agg(list){let o={usd:0,us:0,usYen:0,net:0,tax:0,fee:0,nisa:0,tok:0,n:list.length,win:0,lose:0,gw:0,gl:0,maxW:0,maxL:0};
+  list.forEach(t=>{const c=calc(t);o.net+=c.net;o.tax+=c.tax;o.fee+=c.fee;if(isUS(t)){o.us++;o.usd+=usdNet(t);o.usYen+=c.net}t.acc==='nisa'?o.nisa+=c.net:o.tok+=c.net;
     if(c.net>0){o.win++;o.gw+=c.net;o.maxW=Math.max(o.maxW,c.net)}else if(c.net<0){o.lose++;o.gl+=c.net;o.maxL=Math.min(o.maxL,c.net)}});
   o.after=o.net-o.tax;return o}
-const byFilter=(l,f)=>f==='all'?l:l.filter(t=>t.acc===f);
+const byFilter=(l,f,m='all')=>l.filter(t=>(f==='all'||t.acc===f)&&(m==='all'||(m==='us')===isUS(t)));
+const usdNet=t=>(t.sell-t.buy)*t.qty-(+t.fee||0);
+const usdShort=n=>(n>0?'+':n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US');
+const usdSum=l=>l.filter(isUS).reduce((s,t)=>s+usdNet(t),0);
 
-let cur=new Date();cur.setDate(1);let calF='all',stY=new Date().getFullYear(),stF='all';
+let cur=new Date();cur.setDate(1);let calF='all',calM='all',stY=new Date().getFullYear(),stF='all',stM='all';
 document.body.classList.toggle('west',S.settings.color==='west');
 
 /* ---------- カレンダー ---------- */
-function renderCal(){
-  const y=cur.getFullYear(),m=cur.getMonth();$('#mtitle').textContent=`${y}年${m+1}月`;
-  const mk=`${y}-${pad(m+1)}`;const mList=byFilter(S.trades.filter(t=>t.date.startsWith(mk)),calF);const a=agg(mList);
-  const days=new Set(mList.map(t=>t.date));let winDays=0;days.forEach(d=>{if(agg(mList.filter(t=>t.date===d)).after>0)winDays++});
-  $('#monthSum').innerHTML=`
-   <div class="card"><div class="lbl">月間損益</div><div class="val ${cls(a.after)}">${yen(a.after)}</div><div class="s">手数料・税金 控除後</div></div>
+function mktSum(l,m){const a=agg(l),days=new Set(l.map(t=>t.date));let wd=0;days.forEach(d=>{if(agg(l.filter(t=>t.date===d)).after>0)wd++});
+  const us=m==='us';
+  return `<div class="gh">${us?'🇺🇸 米国株':'🇯🇵 日本株'}</div>
+   ${us?`<div class="card"><div class="lbl">月間損益（ドル建て）</div><div class="val ${cls(a.usd)}">${usd(a.usd)}<small class="${cls(a.after)}">${yen(a.after)}</small></div><div class="s">ドル：手数料控除後・税引前／円：為替・税金 控除後</div></div>`
+   :`<div class="card"><div class="lbl">月間損益</div><div class="val ${cls(a.after)}">${yen(a.after)}</div><div class="s">手数料・税金 控除後</div></div>`}
    <div class="card"><div class="lbl"><span class="tag nisa">NISA</span> 非課税</div><div class="val ${cls(a.nisa)}">${yen(a.nisa)}</div><div class="s">節税効果 ${yen(taxOf(a.nisa),false)}</div></div>
    <div class="card"><div class="lbl"><span class="tag tokutei">特定</span> 課税</div><div class="val ${cls(a.tok-a.tax)}">${yen(a.tok-a.tax)}</div><div class="s">税金 控除後</div></div>
-   <div class="card"><div class="lbl">勝率（取引 / 日）</div><div class="val">${a.n?Math.round(a.win/a.n*100):0}% <small class="muted">/ ${days.size?Math.round(winDays/days.size*100):0}%</small></div><div class="s">${a.win}勝${a.lose}敗・稼働${days.size}日</div></div>`;
+   <div class="card"><div class="lbl">勝率（取引 / 日）</div><div class="val">${a.n?Math.round(a.win/a.n*100):0}% <small class="muted" style="display:inline">/ ${days.size?Math.round(wd/days.size*100):0}%</small></div><div class="s">${a.win}勝${a.lose}敗・稼働${days.size}日</div></div>`}
+function renderCal(){
+  const y=cur.getFullYear(),m=cur.getMonth();$('#mtitle').textContent=`${y}年${m+1}月`;
+  const mk=`${y}-${pad(m+1)}`;const mAll=byFilter(S.trades.filter(t=>t.date.startsWith(mk)),calF);
+  const jpL=mAll.filter(t=>!isUS(t)),usL=mAll.filter(isUS);
+  const showJP=calM==='jp'||(calM==='all'&&(jpL.length||!usL.length)),showUS=calM==='us'||(calM==='all'&&usL.length);
+  $('#monthSum').innerHTML=(showJP?mktSum(jpL,'jp'):'')+(showUS?mktSum(usL,'us'):'');
   let h=['日','月','火','水','木','金','土'].map(w=>`<div class="wd">${w}</div>`).join('');
   const start=new Date(y,m,1-new Date(y,m,1).getDay()),today=ymd(new Date()),goal=+S.settings.goal||0;
   for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);
     if(i>=35&&d.getMonth()!==m)break;
-    const ds=ymd(d),list=byFilter(S.trades.filter(t=>t.date===ds),calF),da=agg(list),v=da.after;
+    const ds=ymd(d),list=byFilter(S.trades.filter(t=>t.date===ds),calF,calM),jl=list.filter(t=>!isUS(t)),ul=list.filter(isUS),ja=agg(jl),ua=agg(ul);
     const accs=[...new Set(list.map(t=>t.acc))];
-    h+=`<div class="day ${d.getMonth()!==m?'out':''} ${[0,6].includes(d.getDay())?'we':''} ${ds===today?'today':''} ${list.length?(v>0?'win':v<0?'lose':''):''}" data-d="${ds}">
-      <div class="n">${d.getDate()}${goal&&list.length&&da.net>=goal?' 🎯':''}</div>
-      ${list.length?`<div class="tags">${accs.map(a=>`<span class="tag ${a}">${a==='nisa'?'N':'特'}</span>`).join('')}</div>
-      <div class="cnt">${list.length}件</div><div class="pl ${cls(v)}">${short(v)}</div>`:''}</div>`}
+    const signs=[jl.length?Math.sign(ja.after):null,ul.length?Math.sign(ua.after):null].filter(v=>v!==null);
+    const bg=signs.length&&signs.every(v=>v>0)?'win':signs.length&&signs.every(v=>v<0)?'lose':'';
+    let pl='';
+    if(jl.length)pl+=`<div class="pl ${cls(ja.after)}">${short(ja.after)}</div>`;
+    if(ul.length){pl+=`<div class="pl us ${cls(ua.usd)}"${jl.length?' style="margin-top:0"':''}>${usdShort(ua.usd)}</div>`;
+      if(!jl.length)pl+=`<div class="pl sub ${cls(ua.after)}">${short(ua.after)}</div>`}
+    h+=`<div class="day ${d.getMonth()!==m?'out':''} ${[0,6].includes(d.getDay())?'we':''} ${ds===today?'today':''} ${bg}" data-d="${ds}">
+      <div class="n">${d.getDate()}${goal&&list.length&&agg(list).net>=goal?' 🎯':''}</div>
+      ${list.length?`<div class="tags">${accs.map(a=>`<span class="tag ${a}">${a==='nisa'?'N':'特'}</span>`).join('')}${ul.length?'<span class="tag us">米</span>':''}</div>
+      <div class="cnt">${list.length}件</div>${pl}`:''}</div>`}
   $('#cal').innerHTML=h;fitPL();$$('#cal .day').forEach(e=>e.onclick=()=>openDay(e.dataset.d));
   renderSide(y);
 }
@@ -317,7 +371,7 @@ function fitPL(){$$('#cal .pl').forEach(e=>{e.style.fontSize='';let fs=parseFloa
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(fitPL,150)});
 function renderSide(y){
   const yl=S.trades.filter(t=>t.date.startsWith(y+'-')),lim=+S.settings.nisaLimit;
-  const used=yl.filter(t=>t.acc==='nisa').reduce((s,t)=>s+t.buy*t.qty,0),pct=Math.min(100,used/lim*100);
+  const used=yl.filter(t=>t.acc==='nisa').reduce((s,t)=>s+buyAmt(t),0),pct=Math.min(100,used/lim*100);
   $('#nisaYear').textContent=y;$('#nisaBar').firstElementChild.style.width=pct+'%';$('#nisaBar').classList.toggle('over',used>lim);
   $('#nisaUsed').textContent=`使用 ${yen(used,false)}（${pct.toFixed(1)}%）`;$('#nisaLeft').textContent=`残り ${yen(Math.max(0,lim-used),false)}`;
   const a=agg(yl);
@@ -330,44 +384,76 @@ function renderSide(y){
 
 /* ---------- 日別 ---------- */
 let openDate=null;
-function openDay(ds){openDate=ds;const list=S.trades.filter(t=>t.date===ds),a=agg(list),d=new Date(ds);
-  $('#dayTitle').textContent=`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
-  $('#daySum').innerHTML=`<div><span>この日の損益</span><b class="${cls(a.after)}">${yen(a.after)}</b></div><div><span>勝敗</span><b>${a.win}勝${a.lose}敗</b></div>
-   <div><span>NISA</span><b class="${cls(a.nisa)}" style="font-size:14px">${yen(a.nisa)}</b></div><div><span>特定</span><b class="${cls(a.tok-a.tax)}" style="font-size:14px">${yen(a.tok-a.tax)}</b></div>`;
-  $('#dayList').innerHTML=list.length?list.map(t=>{const c=calc(t);return`<div class="trade">
+function tradeHTML(t){const c=calc(t),u=isUS(t);return`<div class="trade">
     <div><div class="t1"><span class="tag ${t.acc}">${t.acc==='nisa'?'NISA':'特定'}</span> ${esc(t.sym)||'(銘柄未入力)'} ${t.side==='short'?'<small class="muted">空売り</small>':''}</div>
-    <div class="t2">${t.qty.toLocaleString()}株｜買 ${t.buy.toLocaleString()} → 売 ${t.sell.toLocaleString()}｜手数料 ${(+t.fee||0).toLocaleString()}円</div>
+    <div class="t2">${u?`${t.qty.toLocaleString()}株｜買 $${t.buy}（${fxB(t)}円）→ 売 $${t.sell}（${fxS(t)}円）｜手数料 $${(+t.fee||0)}`:`${t.qty.toLocaleString()}株｜買 ${t.buy.toLocaleString()} → 売 ${t.sell.toLocaleString()}｜手数料 ${(+t.fee||0).toLocaleString()}円`}</div>
     ${t.memo?`<div class="t2">📝 ${esc(t.memo)}</div>`:''}</div>
-    <div style="text-align:right"><div class="${cls(c.after)}" style="font-weight:700">${yen(c.after)}</div><div class="t2">${c.rate.toFixed(2)}%</div></div>
-    <div class="act"><button class="btn" onclick="editTrade('${t.id}')">編集・確認</button><button class="btn d" onclick="delTrade('${t.id}')">削除</button></div></div>`}).join('')
+    <div style="text-align:right">${u?`<div class="${cls(usdNet(t))}" style="font-weight:700">${usd(usdNet(t))}</div><div class="usd ${cls(c.after)}">${yen(c.after)}</div>`
+      :`<div class="${cls(c.after)}" style="font-weight:700">${yen(c.after)}</div>`}<div class="t2">${c.rate.toFixed(2)}%</div></div>
+    <div class="act"><button class="btn" data-edit="${esc(t.id)}">編集・確認</button><button class="btn d" data-del="${esc(t.id)}">削除</button></div></div>`}
+function daySec(l,us){const a=agg(l);return`<div class="dsec">${us?'🇺🇸 米国株':'🇯🇵 日本株'}</div>
+  <div class="preview">${us?`<div><span>この日の損益（ドル建て）</span><b class="${cls(a.usd)}">${usd(a.usd)}<span class="yen ${cls(a.after)}">${yen(a.after)}</span></b></div>`
+   :`<div><span>この日の損益</span><b class="${cls(a.after)}">${yen(a.after)}</b></div>`}<div><span>勝敗</span><b>${a.win}勝${a.lose}敗</b></div>
+   <div><span>NISA</span><b class="${cls(a.nisa)}" style="font-size:14px">${yen(a.nisa)}</b></div><div><span>特定</span><b class="${cls(a.tok-a.tax)}" style="font-size:14px">${yen(a.tok-a.tax)}</b></div></div>
+  ${l.map(tradeHTML).join('')}`}
+function openDay(ds){openDate=ds;const list=S.trades.filter(t=>t.date===ds),d=new Date(ds);
+  $('#dayTitle').textContent=`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
+  const jl=list.filter(t=>!isUS(t)),ul=list.filter(isUS);$('#daySum').innerHTML='';$('#daySum').style.display='none';
+  $('#dayList').innerHTML=list.length?(jl.length?daySec(jl,false):'')+(ul.length?daySec(ul,true):'')
     :'<p class="muted" style="text-align:center">取引はありません</p>';
+  $$('#dayList [data-edit]').forEach(b=>b.onclick=()=>editTrade(b.dataset.edit));
+  $$('#dayList [data-del]').forEach(b=>b.onclick=()=>delTrade(b.dataset.del));
   $('#dayOv').classList.add('on')}
-window.delTrade=id=>{if(!confirm('この取引を削除しますか？'))return;S.trades=S.trades.filter(t=>t.id!==id);save();renderAll();openDay(openDate)};
-window.editTrade=id=>openForm(S.trades.find(t=>t.id===id));
+async function delTrade(id){const t=S.trades.find(x=>String(x.id)===String(id));if(!t)return;
+  if(!await ask(`${t.sym||'(銘柄未入力)'} の取引を削除しますか？`))return;
+  S.trades=S.trades.filter(x=>x!==t);save();renderAll();$('#formOv').classList.remove('on');openDay(t.date)}
+window.delTrade=delTrade;
+function editTrade(id){openForm(S.trades.find(t=>String(t.id)===String(id)))}window.editTrade=editTrade;
 
 /* ---------- 入力フォーム ---------- */
-let editing=null,fAcc='tokutei',fSide='long';
+let editing=null,fAcc='tokutei',fSide='long',fMkt='jp',fxSellTouched=false;
 function setSeg(id,v){$$(`#${id} button`).forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
-function openForm(t){editing=t&&t.id?t.id:null;$('#formTitle').textContent=editing?'取引の編集・確認':'取引を追加';
+function openForm(t){editing=t&&t.id?t.id:null;$('#formTitle').textContent=editing?'取引の編集・確認':'取引を追加';$('#fDel').classList.toggle('hide',!editing);
   t=t||{};$('#fDate').value=t.date||openDate||ymd(new Date());$('#fSym').value=t.sym||'';$('#fQty').value=t.qty||'';
-  $('#fBuy').value=t.buy??'';$('#fSell').value=t.sell??'';$('#fFee').value=t.fee??S.settings.fee;$('#fMemo').value=t.memo||'';
-  fAcc=t.acc||localStorage.getItem('lastAcc')||'tokutei';fSide=t.side||'long';syncSeg();
+  $('#fBuy').value=t.buy??'';$('#fSell').value=t.sell??'';$('#fMemo').value=t.memo||'';
+  fMkt=t.mkt||(editing?'jp':localStorage.getItem('lastMkt')||'jp');
+  $('#fFee').value=t.fee??(fMkt==='us'?'':S.settings.fee);$('#fFxBuy').value=t.fxBuy??'';$('#fFxSell').value=t.fxSell??'';fxSellTouched=!!t.fxSell;
+  fAcc=t.acc||localStorage.getItem('lastAcc')||'tokutei';fSide=t.side||'long';syncSeg();syncMkt();
   $('#symList').innerHTML=[...new Set(S.trades.map(t=>t.sym).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
   $('#dayOv').classList.remove('on');$('#formOv').classList.add('on');preview()}
 function syncSeg(){if(fAcc==='nisa')fSide='long';setSeg('fAcc',fAcc);setSeg('fSide',fSide);
   $('#fSide button[data-v=short]').disabled=fAcc==='nisa'}
 $$('#fAcc button').forEach(b=>b.onclick=()=>{fAcc=b.dataset.v;syncSeg();preview()});
+function syncMkt(){const us=fMkt==='us';setSeg('fMkt',fMkt);$$('#formOv .usOnly').forEach(e=>e.classList.toggle('hide',!us));
+  $('#lBuy').textContent=us?'取得単価（USD）':'買値（円）';$('#lSell').textContent=us?'売却単価（USD）':'売値（円）';
+  $('#lFee').textContent=us?'手数料（USD・往復合計）':'手数料（円）';$('#lDate').textContent=us?'約定日（現地）':'日付';
+  $('#fBuy').step=$('#fSell').step=us?'0.01':'0.1';$('#fSym').placeholder=us?'AAPL アップル':'7203 トヨタ'}
+$$('#fMkt button').forEach(b=>b.onclick=()=>{if(fMkt===b.dataset.v)return;fMkt=b.dataset.v;
+  $('#fFee').value=fMkt==='us'?'':S.settings.fee;syncMkt();preview()});
+$('#fFxBuy').addEventListener('input',()=>{if(!fxSellTouched)$('#fFxSell').value=$('#fFxBuy').value});
+$('#fFxSell').addEventListener('input',()=>{fxSellTouched=$('#fFxSell').value!==''});
+$('#fFeeAuto').onclick=()=>{const q=+$('#fQty').value,b=+$('#fBuy').value,s=+$('#fSell').value,r=(+(S.settings.usRate??0.495))/100,cap=+(S.settings.usCap??22)||Infinity;
+  if(!q||!b||!s){alert('株数・取得単価・売却単価を先に入力してください');return}
+  const one=v=>Math.min(Math.round(v*q*r*100)/100,cap);$('#fFee').value=(Math.round((one(b)+one(s))*100)/100).toString();preview()};
 $$('#fSide button').forEach(b=>b.onclick=()=>{fSide=b.dataset.v;syncSeg();preview()});
-function readForm(){return{date:$('#fDate').value,sym:$('#fSym').value.trim(),acc:fAcc,side:fSide,qty:+$('#fQty').value,buy:+$('#fBuy').value,sell:+$('#fSell').value,fee:+$('#fFee').value||0,memo:$('#fMemo').value.trim()}}
-function preview(){const t=readForm(),ok=t.qty&&t.buy&&t.sell&&t.date;
+function readForm(){const t={date:$('#fDate').value,sym:$('#fSym').value.trim(),mkt:fMkt,acc:fAcc,side:fSide,qty:+$('#fQty').value,buy:+$('#fBuy').value,sell:+$('#fSell').value,fee:+$('#fFee').value||0,memo:$('#fMemo').value.trim()};
+  if(fMkt==='us'){t.fxBuy=+$('#fFxBuy').value||0;t.fxSell=+$('#fFxSell').value||t.fxBuy}else{t.fxBuy=t.fxSell=undefined}return t}
+function preview(){const t=readForm(),ok=t.qty&&t.buy&&t.sell&&t.date&&(!isUS(t)||t.fxBuy);
   const d={...t,id:'__d'},list=S.trades.map(x=>x.id===editing?d:x);if(!editing)list.push(d);
   const m=buildTax(list),c=calc(d,m),i=m.__d,D=v=>ok?v:'—';
   const tx=v=>v<0?`<span class="pos">${yen(v,false)}（還付）</span>`:yen(v,false);
   $('#fPrev').innerHTML=`<table class="dt">
    <tr class="hd"><td colspan="2">損益（税引前）</td></tr>
-   <tr><td>${t.side==='short'?'新規売り代金':'買付代金'}</td><td>${D(yen((t.side==='short'?t.sell:t.buy)*t.qty,false))}</td></tr>
+   ${isUS(t)?`<tr><td>${t.side==='short'?'新規売り代金':'買付代金'}</td><td>${D(usd((t.side==='short'?t.sell:t.buy)*t.qty,false)+'<br><small>'+yen(t.side==='short'?sellAmt(t):buyAmt(t),false)+'</small>')}</td></tr>
+   <tr><td>値幅損益（ドル）</td><td class="${cls(c.usdGross)}">${D(usd(c.usdGross))}</td></tr>
+   <tr class="sub"><td>└ 株価の値動きによる損益（円）</td><td class="${cls(c.px)}">${D(yen(c.px))}</td></tr>
+   <tr class="sub"><td>└ 為替による損益（円）</td><td class="${cls(c.fx)}">${D(yen(c.fx))}</td></tr>
+   <tr><td>円換算の値幅損益</td><td class="${cls(c.gross)}">${D(yen(c.gross))}</td></tr>
+   <tr><td>手数料（${usd(+t.fee||0,false)}）</td><td>${D(yen(-c.fee))}</td></tr>
+   <tr><td>ドル建て損益（手数料控除後）</td><td class="${cls(usdNet(t))}">${D(usd(usdNet(t))+`<br><small class="${cls(c.net)}">${yen(c.net)}</small>`)}</td></tr>`
+   :`<tr><td>${t.side==='short'?'新規売り代金':'買付代金'}</td><td>${D(yen((t.side==='short'?t.sell:t.buy)*t.qty,false))}</td></tr>
    <tr><td>値幅損益（(売値−買値)×株数）</td><td class="${cls(c.gross)}">${D(yen(c.gross))}</td></tr>
-   <tr><td>手数料</td><td>${D(yen(-(+t.fee||0)))}</td></tr>
+   <tr><td>手数料</td><td>${D(yen(-(+t.fee||0)))}</td></tr>`}
    <tr><td><b>損益（税引前）</b></td><td class="${cls(c.net)}"><b>${D(yen(c.net))}</b>${ok?`<br><small>${c.rate.toFixed(2)}%</small>`:''}</td></tr>
    <tr class="hd"><td colspan="2">税金 ${t.acc==='nisa'?'（NISA：非課税）':'（特定口座・源泉徴収あり想定）'}</td></tr>
    ${t.acc==='nisa'?`<tr><td>税額</td><td>${D('0円')}</td></tr>
@@ -377,19 +463,21 @@ function preview(){const t=readForm(),ok=t.qty&&t.buy&&t.sell&&t.date;
      ${ok?`<tr class="sub"><td colspan="2">年初来の特定口座損益：${yen(i.before)} → ${yen(i.after)}<br>同じ年の損益を通算した結果の税額増減です${c.tax<0?'（損失により既払い税が戻る想定）':''}</td></tr>`:''}`}
    <tr class="tot"><td>損益（税引後）</td><td class="${cls(c.after)}">${D(yen(c.after))}</td></tr></table>`;
   let w='';
-  if(t.acc==='nisa'&&ok){const y=t.date.slice(0,4),used=S.trades.filter(x=>x.acc==='nisa'&&x.date.startsWith(y)&&x.id!==editing).reduce((s,x)=>s+x.buy*x.qty,0),after=used+t.buy*t.qty,lim=+S.settings.nisaLimit;
-    w+=`<div class="warn">NISA枠使用：${yen(t.buy*t.qty,false)}（年間累計 ${yen(after,false)} / ${yen(lim,false)}）${after>lim?'<br><b>⚠ 年間上限を超えています。この取引はNISAでは発注できません。</b>':''}</div>`}
+  if(t.acc==='nisa'&&ok){const y=t.date.slice(0,4),used=S.trades.filter(x=>x.acc==='nisa'&&x.date.startsWith(y)&&x.id!==editing).reduce((s,x)=>s+buyAmt(x),0),after=used+buyAmt(t),lim=+S.settings.nisaLimit;
+    w+=`<div class="warn">NISA枠使用：${yen(buyAmt(t),false)}（年間累計 ${yen(after,false)} / ${yen(lim,false)}）${after>lim?'<br><b>⚠ 年間上限を超えています。この取引はNISAでは発注できません。</b>':''}</div>`}
   if(t.acc==='nisa'&&ok&&c.net<0)w+=`<div class="warn">NISAの損失は特定口座の利益と損益通算できません。</div>`;
+  if(isUS(t)&&t.fxBuy&&(t.fxBuy<50||t.fxBuy>300||fxS(t)<50||fxS(t)>300))w+=`<div class="warn">為替レートが50〜300円の範囲外です。入力ミスがないかご確認ください。</div>`;
   if(ok&&Math.abs(c.rate)>20)w+=`<div class="warn">損益率が±20%を超えています。入力ミスがないかご確認ください。</div>`;
   $('#fWarn').innerHTML=w}
-['fDate','fQty','fBuy','fSell','fFee','fSym','fMemo'].forEach(id=>$('#'+id).oninput=preview);
+['fDate','fQty','fBuy','fSell','fFee','fSym','fMemo','fFxBuy','fFxSell'].forEach(id=>$('#'+id).addEventListener('input',preview));
 function saveForm(cont){const t=readForm();if(!t.date||!t.qty||!t.buy||!t.sell){alert('日付・株数・買値・売値を入力してください');return}
-  localStorage.setItem('lastAcc',t.acc);
-  if(editing){Object.assign(S.trades.find(x=>x.id===editing),t)}else{t.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);S.trades.push(t)}
+  if(isUS(t)&&!t.fxBuy){alert('購入時の為替を入力してください');return}
+  localStorage.setItem('lastAcc',t.acc);localStorage.setItem('lastMkt',t.mkt);
+  if(editing){const o=S.trades.find(x=>x.id===editing);delete o.fxBuy;delete o.fxSell;Object.assign(o,t)}else{t.id=newId();S.trades.push(t)}
   save();renderAll();
-  if(cont){editing=null;$('#formTitle').textContent='取引を追加';['fSym','fQty','fBuy','fSell','fMemo'].forEach(i=>$('#'+i).value='');preview();$('#fSym').focus()}
+  if(cont){editing=null;$('#formTitle').textContent='取引を追加';$('#fDel').classList.add('hide');['fSym','fQty','fBuy','fSell','fMemo'].forEach(i=>$('#'+i).value='');if(fMkt==='us')$('#fFee').value='';preview();$('#fSym').focus()}
   else{$('#formOv').classList.remove('on');openDay(t.date)}}
-$('#fSave').onclick=()=>saveForm(false);$('#fSaveNext').onclick=()=>saveForm(true);
+$('#fDel').onclick=()=>{if(editing)delTrade(editing)};$('#fSave').onclick=()=>saveForm(false);$('#fSaveNext').onclick=()=>saveForm(true);
 $('#dayAdd').onclick=()=>openForm();$('#fab').onclick=()=>{openDate=ymd(new Date());openForm()};
 $$('[data-close]').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('on'));
 $$('.ov').forEach(o=>o.onclick=e=>{if(e.target===o)o.classList.remove('on')});
@@ -397,12 +485,12 @@ document.onkeydown=e=>{if(e.key==='Escape')$$('.ov').forEach(o=>o.classList.remo
 
 /* ---------- 分析 ---------- */
 function renderStats(){$('#yTitle').textContent=stY+'年';
-  const l=byFilter(S.trades.filter(t=>t.date.startsWith(stY+'-')),stF).sort((a,b)=>a.date.localeCompare(b.date)),a=agg(l);
+  const l=byFilter(S.trades.filter(t=>t.date.startsWith(stY+'-')),stF,stM).sort((a,b)=>a.date.localeCompare(b.date)),a=agg(l);
   const pf=a.gl?(a.gw/-a.gl):0,days=new Set(l.map(t=>t.date)).size;
   $('#kpi').innerHTML=[['損益（税引前）',yen(a.net),cls(a.net)],['税引後利益',yen(a.after),cls(a.after)],['税額（概算）',yen(a.tax,false),''],['取引回数',a.n+'回',''],
    ['勝率',(a.n?(a.win/a.n*100).toFixed(1):0)+'%',''],['プロフィットファクター',pf?pf.toFixed(2):'—',pf>=1?'pos':'neg'],
    ['平均利益',yen(a.win?a.gw/a.win:0),'pos'],['平均損失',yen(a.lose?a.gl/a.lose:0),'neg'],['リスクリワード',a.win&&a.lose?((a.gw/a.win)/(-a.gl/a.lose)).toFixed(2):'—',''],
-   ['最大利益',yen(a.maxW),'pos'],['最大損失',yen(a.maxL),'neg'],['1日平均損益',yen(days?a.net/days:0),cls(a.net)],['手数料合計',yen(a.fee,false),'']]
+   ['最大利益',yen(a.maxW),'pos'],['最大損失',yen(a.maxL),'neg'],['1日平均損益',yen(days?a.net/days:0),cls(a.net)],['手数料合計',yen(a.fee,false),''],...(a.us?[['米国株 ドル建て損益',`${usd(a.usd)}<small style="display:block;font-size:12px" class="${cls(a.usYen)}">${yen(a.usYen)}</small>`,cls(a.usd)]]:[])]
    .map(([k,v,c])=>`<div><span>${k}</span><b class="${c}">${v}</b></div>`).join('');
   // 累積
   let cum=0,pts=[0];const dmap={};l.forEach(t=>dmap[t.date]=(dmap[t.date]||0)+calc(t).net);Object.keys(dmap).sort().forEach(d=>pts.push(cum+=dmap[d]));
@@ -417,7 +505,7 @@ function renderStats(){$('#yTitle').textContent=stY+'年';
   // 銘柄別
   const sy2={};l.forEach(t=>{const k=t.sym||'(未入力)';(sy2[k]=sy2[k]||[]).push(t)});
   const rows=Object.entries(sy2).map(([k,v])=>[k,agg(v)]).sort((a,b)=>b[1].net-a[1].net);
-  $('#symTbl').innerHTML='<tr><th>銘柄</th><th>回数</th><th>勝率</th><th>損益</th></tr>'+(rows.map(([k,a])=>`<tr><td>${esc(k)}</td><td>${a.n}</td><td>${Math.round(a.win/a.n*100)}%</td><td class="${cls(a.net)}">${yen(a.net)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">データなし</td></tr>')}
+  $('#symTbl').innerHTML='<tr><th>銘柄</th><th>回数</th><th>勝率</th><th>損益</th></tr>'+(rows.map(([k,a])=>`<tr><td>${esc(k)}</td><td>${a.n}</td><td>${Math.round(a.win/a.n*100)}%</td>${a.us===a.n?`<td class="${cls(a.usd)}">${usd(a.usd)}<br><span class="usd ${cls(a.net)}">${yen(a.net)}</span></td>`:`<td class="${cls(a.net)}">${yen(a.net)}</td>`}</tr>`).join('')||'<tr><td colspan="4" class="muted">データなし</td></tr>')}
 function bars(sel,arr){const m=Math.max(...arr.map(a=>Math.abs(a[1])),1);
   $(sel).innerHTML=arr.map(([k,v])=>{const w=Math.abs(v)/m*50;return`<div class="mb"><span>${k}</span><div class="track"><div class="mid"></div>
    <i style="${v>=0?`left:50%`:`right:50%`};width:${w}%;background:var(${v>=0?'--pos':'--neg'})"></i></div><span class="${cls(v)}" style="text-align:right">${short(v)}</span></div>`}).join('')}
@@ -429,30 +517,37 @@ $('#prev').onclick=()=>{cur.setMonth(cur.getMonth()-1);renderCal()};$('#next').o
 $('#todayBtn').onclick=()=>{cur=new Date();cur.setDate(1);renderCal()};
 $('#yPrev').onclick=()=>{stY--;renderStats()};$('#yNext').onclick=()=>{stY++;renderStats()};
 function segFilter(id,cb){$$(`#${id} button`).forEach(b=>b.onclick=()=>{$$(`#${id} button`).forEach(x=>x.classList.toggle('on',x===b));$$(`#${id} button`).forEach(x=>x.classList.add('side'));cb(b.dataset.f||b.dataset.m)})}
-segFilter('calFilter',v=>{calF=v;renderCal()});segFilter('stFilter',v=>{stF=v;renderStats()});
+segFilter('calFilter',v=>{calF=v;renderCal()});segFilter('calMkt',v=>{calM=v;renderCal()});segFilter('stFilter',v=>{stF=v;renderStats()});
 // スワイプで月移動
 let tx=null;$('#cal').addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
 $('#cal').addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>60){cur.setMonth(cur.getMonth()+(dx<0?1:-1));renderCal()}tx=null});
 
 /* ---------- 設定 ---------- */
-function loadSet(){const s=S.settings;$('#sTax').value=s.tax;$('#sNisa').value=s.nisaLimit;$('#sFee').value=s.fee;$('#sGoal').value=s.goal||'';
+function loadSet(){const s=S.settings;$('#sTax').value=s.tax;$('#sNisa').value=s.nisaLimit;$('#sFee').value=s.fee;$('#sGoal').value=s.goal||'';$('#sUsRate').value=s.usRate??0.495;$('#sUsCap').value=s.usCap??22;
   $$('#sColor button').forEach(b=>b.classList.toggle('on',b.dataset.c===s.color))}
 $$('#sColor button').forEach(b=>b.onclick=()=>{$$('#sColor button').forEach(x=>x.classList.toggle('on',x===b))});
-$('#saveSet').onclick=()=>{Object.assign(S.settings,{tax:+$('#sTax').value||20.315,nisaLimit:+$('#sNisa').value||2400000,fee:+$('#sFee').value||0,goal:+$('#sGoal').value||0,
+$('#saveSet').onclick=()=>{Object.assign(S.settings,{tax:+$('#sTax').value||20.315,nisaLimit:+$('#sNisa').value||2400000,fee:+$('#sFee').value||0,goal:+$('#sGoal').value||0,usRate:$('#sUsRate').value===''?0.495:+$('#sUsRate').value,usCap:+$('#sUsCap').value||0,
   color:$('#sColor button.on')?.dataset.c||'jp'});document.body.classList.toggle('west',S.settings.color==='west');save();renderAll();alert('保存しました')};
 function dl(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click()}
-$('#csvOut').onclick=()=>{const h='日付,銘柄,口座,売買,株数,買値,売値,手数料,損益,税額,税引後,メモ\n';
-  const b=[...S.trades].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>{const c=calc(t);return[t.date,t.sym,t.acc==='nisa'?'NISA':'特定',t.side==='short'?'空売り':'買い',t.qty,t.buy,t.sell,t.fee,Math.round(c.net),c.tax,Math.round(c.after),t.memo].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')}).join('\n');
+$('#csvOut').onclick=()=>{const h='日付,市場,銘柄,口座,売買,株数,買値,売値,通貨,購入時為替,売却時為替,手数料,手数料(円),損益(円),税額,税引後,メモ\n';
+  const b=[...S.trades].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>{const c=calc(t);return[t.date,isUS(t)?'米国株':'日本株',t.sym,t.acc==='nisa'?'NISA':'特定',t.side==='short'?'空売り':'買い',t.qty,t.buy,t.sell,isUS(t)?'USD':'JPY',isUS(t)?fxB(t):'',isUS(t)?fxS(t):'',t.fee,Math.round(c.fee),Math.round(c.net),c.tax,Math.round(c.after),t.memo].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')}).join('\n');
   dl('daytrade.csv','\uFEFF'+h+b,'text/csv')};
 $('#jsonOut').onclick=()=>dl('daytrade_backup.json',JSON.stringify(S),'application/json');
-$('#jsonIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(x=>{try{const d=JSON.parse(x);if(!Array.isArray(d.trades))throw 0;if(confirm('現在のデータを上書きして復元しますか？')){Object.assign(S,d);save();loadSet();renderAll()}}catch{alert('ファイル形式が正しくありません')}})};
-$('#wipe').onclick=()=>{if(confirm('全ての取引データを削除します。よろしいですか？')){S.trades=[];save();renderAll()}};
+$('#jsonIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(x=>{try{const d=JSON.parse(x);if(!Array.isArray(d.trades))throw 0;if(confirm('現在のデータを上書きして復元しますか？')){Object.assign(S,d);fixIds();save();loadSet();renderAll()}}catch{alert('ファイル形式が正しくありません')}})};
+$('#wipe').onclick=async()=>{if(await ask('全ての取引データを削除します。よろしいですか？','すべて削除')){S.trades=[];save();renderAll()}};
 $('#demo').onclick=()=>{const syms=['7203 トヨタ','6758 ソニーG','9984 ソフトバンクG','8306 三菱UFJ','6920 レーザーテク','7011 三菱重工'],base={'7203 トヨタ':2800,'6758 ソニーG':3400,'9984 ソフトバンクG':9000,'8306 三菱UFJ':1900,'6920 レーザーテク':17000,'7011 三菱重工':2500};
-  const now=new Date();for(let k=0;k<90;k++){const d=new Date(now);d.setDate(now.getDate()-k);if([0,6].includes(d.getDay())||Math.random()<.3)continue;
+  const now=new Date();let fx=150;for(let k=0;k<90;k++){const d=new Date(now);d.setDate(now.getDate()-k);if([0,6].includes(d.getDay())||Math.random()<.3)continue;
    const n=1+Math.floor(Math.random()*3);for(let j=0;j<n;j++){const s=syms[Math.floor(Math.random()*syms.length)],p=base[s],acc=Math.random()<.06?'nisa':'tokutei';
     const qty=acc==='nisa'?100:[100,200,300][Math.floor(Math.random()*3)],buy=Math.round(p*(1+(Math.random()-.5)*.05)),sell=Math.round(buy*(1+(Math.random()-.45)*.025));
-    S.trades.push({id:Math.random().toString(36).slice(2),date:ymd(d),sym:s,acc,side:'long',qty,buy,sell,fee:0,memo:['#ブレイク','#押し目','#寄り付き',''][Math.floor(Math.random()*4)]})}}
-  save();renderAll();alert('直近3か月のサンプルデータを投入しました')};
+    S.trades.push({id:newId(),date:ymd(d),sym:s,mkt:'jp',acc,side:'long',qty,buy,sell,fee:0,memo:['#ブレイク','#押し目','#寄り付き',''][Math.floor(Math.random()*4)]})}
+   /* 米国株サンプル（価格・為替は架空の目安値） */
+   if(Math.random()<.5){const us=[['AAPL アップル',230],['NVDA エヌビディア',140],['TSLA テスラ',250],['MSFT マイクロソフト',420],['AMZN アマゾン',200]][Math.floor(Math.random()*5)];
+    fx+=(Math.random()-.5)*1.2;const fb=Math.round(fx*100)/100,fs=Math.round((fb+(Math.random()-.5)*.6)*100)/100;
+    const qty=[5,10,20][Math.floor(Math.random()*3)],acc=Math.random()<.1?'nisa':'tokutei';
+    const buy=Math.round(us[1]*(1+(Math.random()-.5)*.06)*100)/100,sell=Math.round(buy*(1+(Math.random()-.35)*.05)*100)/100;
+    const r=(+(S.settings.usRate??0.495))/100,cap=+(S.settings.usCap??22)||Infinity,one=v=>Math.min(Math.round(v*qty*r*100)/100,cap);
+    S.trades.push({id:newId(),date:ymd(d),sym:us[0],mkt:'us',acc,side:'long',qty,buy,sell,fee:Math.round((one(buy)+one(sell))*100)/100,fxBuy:fb,fxSell:fs,memo:['#ギャップアップ','#決算','#押し目',''][Math.floor(Math.random()*4)]})}}
+  save();renderAll();alert('直近3か月のサンプルデータ（日本株・米国株）を投入しました')};
 
 function renderAll(){TAX=buildTax(S.trades);renderCal();renderStats()}
 TAX=buildTax(S.trades);loadSet();renderAll();
